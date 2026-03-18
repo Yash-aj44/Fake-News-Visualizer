@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Disinformation Radar</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            min-height: 100vh;
+            transition: background 0.8s ease;
+            color: white;
+        }
+
+        /* THEMES */
+        body.default {
+            background: linear-gradient(135deg, #0f172a, #020617);
+        }
+
+        body.real-theme {
+            background: linear-gradient(135deg, #00c853, #64dd17);
+        }
+
+        body.fake-theme {
+            background: linear-gradient(135deg, #d50000, #ff1744);
+        }
+
+        .container {
+            width: 90%;
+            max-width: 1200px;
+            margin: auto;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        /* GLASS UI */
+        .glass {
+            background: rgba(255,255,255,0.08);
+            backdrop-filter: blur(25px);
+            border-radius: 20px;
+            padding: 25px;
+            margin-top: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+        }
+
+        textarea, input {
+            width: 100%;
+            padding: 12px;
+            margin-top: 10px;
+            border-radius: 12px;
+            border: none;
+            outline: none;
+        }
+
+        button {
+            margin-top: 15px;
+            padding: 12px 25px;
+            border-radius: 25px;
+            border: none;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            transform: scale(1.08);
+            background: rgba(255,255,255,0.4);
+        }
+
+        /* RESULT */
+        .badge {
+            padding: 10px 20px;
+            border-radius: 25px;
+            display: inline-block;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+
+        .real { background: #00e676; color: black; }
+        .fake { background: #ff1744; }
+
+        .progress-bar {
+            margin-top: 10px;
+            height: 10px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: cyan;
+        }
+
+        .chips {
+            margin-top: 10px;
+        }
+
+        .chip {
+            display: inline-block;
+            padding: 6px 12px;
+            margin: 5px;
+            border-radius: 20px;
+            background: rgba(255,255,255,0.2);
+            font-size: 12px;
+        }
+
+        .warning {
+            color: yellow;
+        }
+
+        canvas {
+            margin-top: 20px;
+        }
+
+        .news-card {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.05);
+        }
+
+    </style>
+</head>
+
+<body class="
+{% if prediction == 'Real' %}real-theme
+{% elif prediction == 'Fake' %}fake-theme
+{% else %}default
+{% endif %}
+">
+
+<div class="container">
+
+    <h1>🧠 Disinformation Radar</h1>
+
+    <!-- INPUT -->
+    <div class="glass">
+        <form method="POST">
+            <textarea name="news" placeholder="Paste news text..."></textarea>
+            <input type="text" name="url" placeholder="Or paste news URL...">
+            <button type="submit">Analyze News</button>
+        </form>
+    </div>
+
+    <!-- RESULT -->
+    {% if prediction %}
+    <div class="glass">
+
+        <h2>Result</h2>
+
+        <p>{{ user_text }}</p>
+
+        <div class="badge {{ 'fake' if prediction == 'Fake' else 'real' }}">
+            {{ prediction }}
+        </div>
+
+        <p>Confidence: {{ confidence }}% ({{ confidence_level }})</p>
+        <p>{{ risk_level }}</p>
+
+        <div class="progress-bar">
+            <div class="progress-fill" style="width: {{ confidence }}%;"></div>
+        </div>
+
+        <p>{{ explanation }}</p>
+
+        {% if warning %}
+        <p class="warning">{{ warning }}</p>
+        {% endif %}
+
+        <div class="chips">
+            {% for word in keywords %}
+                <span class="chip">{{ word }}</span>
+            {% endfor %}
+        </div>
+
+    </div>
+    {% endif %}
+
+    <!-- DASHBOARD -->
+    {% if total > 0 %}
+    <div class="glass">
+
+        <h2>📊 Dashboard</h2>
+
+        <p>Total: {{ total }}</p>
+        <p>Fake: {{ fake_count }} | Real: {{ real_count }}</p>
+        <p>Avg Confidence: {{ avg_conf }}%</p>
+        <p>Status: {{ system_status }}</p>
+
+        <canvas id="pieChart"></canvas>
+        <canvas id="barChart"></canvas>
+
+    </div>
+    {% endif %}
+
+    <!-- LIVE NEWS -->
+    <div class="glass">
+        <h2>📰 Live News Feed</h2>
+
+        {% for article in articles %}
+        <div class="news-card">
+            <b>{{ article.title }}</b><br>
+            <small>{{ article.source.name }}</small>
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+
+<script>
+{% if total > 0 %}
+
+// Pie
+new Chart(document.getElementById("pieChart"), {
+    type: 'pie',
+    data: {
+        labels: ["Fake", "Real"],
+        datasets: [{
+            data: [{{ fake_count }}, {{ real_count }}],
+            backgroundColor: ["#ff1744", "#00e676"]
+        }]
+    }
+});
+
+// Bar
+new Chart(document.getElementById("barChart"), {
+    type: 'bar',
+    data: {
+        labels: [{% for item in history %}"{{ loop.index }}",{% endfor %}],
+        datasets: [{
+            label: "Confidence",
+            data: [{% for item in history %}{{ item.confidence }},{% endfor %}],
+            backgroundColor: "#03a9f4"
+        }]
+    }
+});
+
+{% endif %}
+</script>
+
+</body>
+</html>
